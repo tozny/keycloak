@@ -97,7 +97,10 @@ const UserCredentialsRow = ({
   </CredentialRow>
 );
 
-export const UserCredentials = ({ user, setUser }: UserCredentialsProps) => {
+// Tozny: setUser unused while onAddRequiredActions is commented out.
+export const UserCredentials = ({
+  user /*, setUser */,
+}: UserCredentialsProps) => {
   const { adminClient } = useAdminClient();
 
   const { t } = useTranslation();
@@ -107,7 +110,7 @@ export const UserCredentials = ({ user, setUser }: UserCredentialsProps) => {
   const refresh = () => setKey(key + 1);
   const [isOpen, setIsOpen] = useState(false);
   const [openCredentialReset, setOpenCredentialReset] = useState(false);
-  const [openAddMFA, setOpenAddMfa] = useState(false)
+  const [openAddMFA, setOpenAddMfa] = useState(false);
   const [userCredentials, setUserCredentials] = useState<
     CredentialRepresentation[]
   >([]);
@@ -169,9 +172,10 @@ export const UserCredentials = ({ user, setUser }: UserCredentialsProps) => {
     [key],
   );
 
-  const passwordTypeFinder = userCredentials.find(
-    (credential) => credential.type === "password",
-  );
+  // Tozny: unused, kept for reference.
+  // const passwordTypeFinder = userCredentials.find(
+  //   (credential) => credential.type === "password",
+  // );
 
   const location = useLocation();
   const queryParams = new URLSearchParams(location.search);
@@ -179,9 +183,10 @@ export const UserCredentials = ({ user, setUser }: UserCredentialsProps) => {
 
   const toggleModal = () => setIsOpen(!isOpen);
 
-  const toggleCredentialsResetModal = () => {
-    setOpenCredentialReset(!openCredentialReset);
-  };
+  // Tozny: credential reset hidden from admin console.
+  // const toggleCredentialsResetModal = () => {
+  //   setOpenCredentialReset(!openCredentialReset);
+  // };
 
   useEffect(() => {
     if (resetLink) {
@@ -329,12 +334,13 @@ export const UserCredentials = ({ user, setUser }: UserCredentialsProps) => {
     }
   };
 
-  const onAddRequiredActions = (requiredActions: string[]) => {
-    setUser({
-      ...user,
-      requiredActions: [...(user.requiredActions ?? []), ...requiredActions],
-    });
-  };
+  // Tozny: unused, kept for reference.
+  // const onAddRequiredActions = (requiredActions: string[]) => {
+  //   setUser({
+  //     ...user,
+  //     requiredActions: [...(user.requiredActions ?? []), ...requiredActions],
+  //   });
+  // };
 
   const onDragEnd = ({ target }: ReactDragEvent) => {
     if (!(target instanceof HTMLTableRowElement)) {
@@ -424,6 +430,7 @@ export const UserCredentials = ({ user, setUser }: UserCredentialsProps) => {
         />
       )}
       <DeleteConfirm />
+      {/* Tozny: credential reset hidden from admin console.
       {user.email && !emptyState && (
         <Button
           className="kc-resetCredentialBtn-header"
@@ -434,6 +441,7 @@ export const UserCredentials = ({ user, setUser }: UserCredentialsProps) => {
           {t("credentialResetBtn")}
         </Button>
       )}
+      */}
       <Button
         className="kc-resetCredentialBtn-header"
         variant="primary"
@@ -634,17 +642,18 @@ export const UserCredentials = ({ user, setUser }: UserCredentialsProps) => {
           instructions={t("noCredentialsText")}
           primaryActionText={t("setPassword")}
           onPrimaryAction={toggleModal}
-          secondaryActions={
-            user.email
-              ? [
-                  {
-                    text: t("credentialResetBtn"),
-                    onClick: toggleCredentialsResetModal,
-                    type: ButtonVariant.link,
-                  },
-                ]
-              : undefined
-          }
+          // Tozny: credential reset hidden from admin console.
+          // secondaryActions={
+          //   user.email
+          //     ? [
+          //         {
+          //           text: t("credentialResetBtn"),
+          //           onClick: toggleCredentialsResetModal,
+          //           type: ButtonVariant.link,
+          //         },
+          //       ]
+          //     : undefined
+          // }
         />
       )}
     </>
