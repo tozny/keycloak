@@ -115,14 +115,17 @@ export const UserForm = ({
     const checkLockStatus = async () => {
       try {
         const accessToken = await adminClient.getAccessToken();
-        const locked: any = await tozUser.getUserAccountLockStatus(user.id, accessToken);
+        const locked: any = await tozUser.getUserAccountLockStatus(
+          user.id,
+          accessToken,
+        );
         setIsAccountLocked(locked);
-      } catch (err) {
+      } catch {
         setIsAccountLocked(false);
       }
     };
 
-    checkLockStatus();
+    void checkLockStatus();
   }, [user?.id]);
 
   const unLockUserAccount = async () => {
@@ -134,7 +137,7 @@ export const UserForm = ({
     } catch (error) {
       addError("unlockError", error);
     }
-  }
+  };
 
   const unLockUser = async () => {
     try {
@@ -376,7 +379,11 @@ export const UserForm = ({
                     return (
                       attribute.name !== "kc.email.pending" &&
                       (attribute.name !== TERMS_AND_CONDITIONS_ATTRIBUTE ||
-                        !termsAndConditionsAcceptedDate)
+                        !termsAndConditionsAcceptedDate) &&
+                      // TozID: the agent record attributes only apply to agents. They stay
+                      // on agents' forms, so saving an agent keeps them.
+                      (attribute.group !== "tozid-agent" ||
+                        user?.attributes?.["principal_type"]?.[0] === "agent")
                     );
                   },
                 ),

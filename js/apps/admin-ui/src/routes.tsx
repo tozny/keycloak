@@ -3,6 +3,7 @@ import type { TFunction } from "i18next";
 import type { ComponentType } from "react";
 import type { NonIndexRouteObject } from "react-router-dom";
 import { PageNotFoundSection } from "./PageNotFoundSection";
+import agentRoutes from "./agents/routes";
 import authenticationRoutes from "./authentication/routes";
 import clientScopesRoutes from "./client-scopes/routes";
 import clientRoutes from "./clients/routes";
@@ -54,6 +55,8 @@ export const routes: AppRouteObject[] = [
   ...userFederationRoutes,
   ...permissionsConfigurationRoute,
   ...userRoutes,
+  // TozID: Agents and Tools pages
+  ...agentRoutes,
   ...groupsRoutes,
   ...dashboardRoutes,
   ...pageRoutes,

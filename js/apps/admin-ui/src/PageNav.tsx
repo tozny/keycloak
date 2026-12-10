@@ -136,6 +136,13 @@ export const PageNav = () => {
               <LeftNav title="clientScopes" path="/client-scopes" />
               <LeftNav title="realmRoles" path="/roles" />
               <LeftNav title="users" path="/users" />
+              {/* TozID: Agents and Tools, managed through Identity Service. Not in the master realm. */}
+              {realm !== environment.masterRealm && (
+                <>
+                  <LeftNav title="tozAgents" path="/agents" />
+                  <LeftNav title="tozTools" path="/tools" />
+                </>
+              )}
               <LeftNav title="groups" path="/groups" />
               <LeftNav title="sessions" path="/sessions" />
               <LeftNav title="events" path="/events" />
