@@ -1,14 +1,12 @@
-// TozID: client for the Agents and Tools APIs of the TozID Identity Service
+// TozID: types for the Agents and Tools APIs of the TozID Identity Service
 // (TozID Agent Identity design, sections 8 and 9).
 //
 // The Agents and Tools pages only call these APIs, never Keycloak's admin API for agent
-// or tool changes. Requests carry the admin console's Keycloak access token as a bearer
-// token; Identity Service checks the token's realm and the caller's roles.
-//
-// These calls belong in the Tozny SDK, next to its realm admin methods. The SDK the
-// console bundles signs with TSV1 only and has no bearer-token methods yet, so they live
-// here until the SDK gains them. Keep this file free of console dependencies so it can be
-// moved into the SDK unchanged.
+// or tool changes. The calls go through the Tozny SDK's AgentsClient
+// (Tozny.identity.AgentsClient, see useTozAgentsClient), which sends the admin console's
+// Keycloak access token as a bearer token; Identity Service checks the token's realm and
+// the caller's roles. The SDK is plain JavaScript, so the types it documents in JSDoc are
+// declared here for the console.
 
 export type RiskLevel = "low" | "medium" | "high";
 
@@ -174,248 +172,63 @@ export type UpdateToolPermissionRequest = Partial<
   Pick<CreateToolPermissionRequest, "name" | "consent_text" | "risk" | "roles">
 > & { needs_review?: boolean };
 
-/** An error response of the Agents or Tools API. */
-export class AgentsApiError extends Error {
-  constructor(
-    message: string,
-    readonly status: number,
-  ) {
-    super(message);
-    this.name = "AgentsApiError";
-  }
-}
-
-export class TozAgentsClient {
-  readonly #baseUrl: string;
-  readonly #getToken: () => Promise<string | undefined>;
-
-  /**
-   * @param apiHost the Tozny API host that routes to Identity Service (the realm's apiHost attribute)
-   * @param realm the realm whose agents and tools are managed
-   * @param getToken returns a current Keycloak access token of the signed-in admin
-   */
-  constructor(
-    apiHost: string,
-    realm: string,
-    getToken: () => Promise<string | undefined>,
-  ) {
-    this.#baseUrl = `${apiHost.replace(/\/+$/, "")}/v1/identity/admin/realm/${encodeURIComponent(realm)}`;
-    this.#getToken = getToken;
-  }
-
-  async #request<T>(method: string, path: string, body?: unknown): Promise<T> {
-    const token = await this.#getToken();
-    const response = await fetch(this.#baseUrl + path, {
-      method,
-      headers: {
-        Accept: "application/json",
-        ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
-    });
-    if (response.status === 204) {
-      return undefined as T;
-    }
-    const text = await response.text();
-    let data: any = undefined;
-    try {
-      data = text ? JSON.parse(text) : undefined;
-    } catch {
-      data = undefined;
-    }
-    if (!response.ok) {
-      throw new AgentsApiError(
-        data?.message || text || response.statusText,
-        response.status,
-      );
-    }
-    return data as T;
-  }
-
+/**
+ * The Tozny SDK's AgentsClient for one realm. Failed requests reject with the SDK's
+ * AgentsApiError, an Error carrying the HTTP `status` and the API's error `code`.
+ */
+export interface TozAgentsClient {
   // Agents
-
-  async listAgents(first = 0, max = 100): Promise<Agent[]> {
-    const result = await this.#request<{ agents: Agent[] }>(
-      "GET",
-      `/agents?first=${first}&max=${max}`,
-    );
-    return result.agents;
-  }
-
-  getAgent(agentId: string) {
-    return this.#request<Agent>(
-      "GET",
-      `/agents/${encodeURIComponent(agentId)}`,
-    );
-  }
-
-  createAgent(agent: CreateAgentRequest) {
-    return this.#request<Agent>("POST", "/agents", agent);
-  }
-
-  updateAgent(agentId: string, update: UpdateAgentRequest) {
-    return this.#request<Agent>(
-      "PATCH",
-      `/agents/${encodeURIComponent(agentId)}`,
-      update,
-    );
-  }
-
-  deleteAgent(agentId: string) {
-    return this.#request<void>(
-      "DELETE",
-      `/agents/${encodeURIComponent(agentId)}`,
-    );
-  }
-
-  suspendAgent(agentId: string) {
-    return this.#request<Agent>(
-      "POST",
-      `/agents/${encodeURIComponent(agentId)}/suspend`,
-    );
-  }
-
-  resumeAgent(agentId: string) {
-    return this.#request<Agent>(
-      "POST",
-      `/agents/${encodeURIComponent(agentId)}/resume`,
-    );
-  }
-
+  listAgents(first?: number, max?: number): Promise<Agent[]>;
+  getAgent(agentId: string): Promise<Agent>;
+  createAgent(agent: CreateAgentRequest): Promise<Agent>;
+  updateAgent(agentId: string, update: UpdateAgentRequest): Promise<Agent>;
+  deleteAgent(agentId: string): Promise<void>;
+  suspendAgent(agentId: string): Promise<Agent>;
+  resumeAgent(agentId: string): Promise<Agent>;
   setAgentKeys(
     agentId: string,
     keySource: AgentKeySource,
     signingAlg?: string,
-  ) {
-    return this.#request<Agent>(
-      "PUT",
-      `/agents/${encodeURIComponent(agentId)}/keys`,
-      { key_source: keySource, signing_alg: signingAlg },
-    );
-  }
-
-  getAgentPermissions(agentId: string) {
-    return this.#request<AgentPermissions>(
-      "GET",
-      `/agents/${encodeURIComponent(agentId)}/permissions`,
-    );
-  }
-
-  setAgentPermissions(agentId: string, permissions: string[]) {
-    return this.#request<AgentPermissions>(
-      "PUT",
-      `/agents/${encodeURIComponent(agentId)}/permissions`,
-      { permissions },
-    );
-  }
-
+  ): Promise<Agent>;
+  getAgentPermissions(agentId: string): Promise<AgentPermissions>;
+  setAgentPermissions(
+    agentId: string,
+    permissions: string[],
+  ): Promise<AgentPermissions>;
+  listAgentApprovals(
+    agentId: string,
+    status?: PermissionApproval["status"],
+  ): Promise<PermissionApproval[]>;
   decideApproval(
     agentId: string,
     approvalId: number,
     decision: "approve" | "reject",
-  ) {
-    return this.#request<PermissionApproval>(
-      "POST",
-      `/agents/${encodeURIComponent(agentId)}/approvals/${approvalId}`,
-      { decision },
-    );
-  }
-
-  async listAgentEvents(agentId: string, limit = 100): Promise<AuditEvent[]> {
-    const result = await this.#request<{ events: AuditEvent[] }>(
-      "GET",
-      `/agents/${encodeURIComponent(agentId)}/events?limit=${limit}`,
-    );
-    return result.events;
-  }
+  ): Promise<PermissionApproval>;
+  listAgentEvents(agentId: string, limit?: number): Promise<AuditEvent[]>;
 
   // Tool servers and permissions
-
-  async listToolServers(): Promise<ToolServer[]> {
-    const result = await this.#request<{ tool_servers: ToolServer[] }>(
-      "GET",
-      "/tool-servers",
-    );
-    return result.tool_servers;
-  }
-
-  getToolServer(serverId: string) {
-    return this.#request<ToolServer>(
-      "GET",
-      `/tool-servers/${encodeURIComponent(serverId)}`,
-    );
-  }
-
-  createToolServer(server: CreateToolServerRequest) {
-    return this.#request<{ tool_server: ToolServer; import?: ImportResult }>(
-      "POST",
-      "/tool-servers",
-      server,
-    );
-  }
-
+  listToolServers(): Promise<ToolServer[]>;
+  getToolServer(serverId: string): Promise<ToolServer>;
+  createToolServer(
+    server: CreateToolServerRequest,
+  ): Promise<{ tool_server: ToolServer; import?: ImportResult }>;
   updateToolServer(
     serverId: string,
     update: { name?: string; description?: string },
-  ) {
-    return this.#request<ToolServer>(
-      "PATCH",
-      `/tool-servers/${encodeURIComponent(serverId)}`,
-      update,
-    );
-  }
-
-  deleteToolServer(serverId: string) {
-    return this.#request<void>(
-      "DELETE",
-      `/tool-servers/${encodeURIComponent(serverId)}`,
-    );
-  }
-
-  importToolPermissions(serverId: string) {
-    return this.#request<ImportResult>(
-      "POST",
-      `/tool-servers/${encodeURIComponent(serverId)}/import`,
-    );
-  }
-
+  ): Promise<ToolServer>;
+  deleteToolServer(serverId: string): Promise<void>;
+  importToolPermissions(serverId: string): Promise<ImportResult>;
+  listToolPermissions(serverId: string): Promise<ToolPermission[]>;
   createToolPermission(
     serverId: string,
     permission: CreateToolPermissionRequest,
-  ) {
-    return this.#request<ToolPermission>(
-      "POST",
-      `/tool-servers/${encodeURIComponent(serverId)}/permissions`,
-      permission,
-    );
-  }
-
+  ): Promise<ToolPermission>;
   updateToolPermission(
     serverId: string,
     permissionId: string,
     update: UpdateToolPermissionRequest,
-  ) {
-    return this.#request<ToolPermission>(
-      "PATCH",
-      `/tool-servers/${encodeURIComponent(serverId)}/permissions/${encodeURIComponent(permissionId)}`,
-      update,
-    );
-  }
-
-  deleteToolPermission(serverId: string, permissionId: string) {
-    return this.#request<void>(
-      "DELETE",
-      `/tool-servers/${encodeURIComponent(serverId)}/permissions/${encodeURIComponent(permissionId)}`,
-    );
-  }
-
+  ): Promise<ToolPermission>;
+  deleteToolPermission(serverId: string, permissionId: string): Promise<void>;
   /** Every permission of every tool server, for pickers. */
-  async listAllToolPermissions(): Promise<ToolPermission[]> {
-    const servers = await this.listToolServers();
-    const details = await Promise.all(
-      servers.map((server) => this.getToolServer(server.server_id)),
-    );
-    return details.flatMap((server) => server.permissions ?? []);
-  }
+  listAllToolPermissions(): Promise<ToolPermission[]>;
 }
