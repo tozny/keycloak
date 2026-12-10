@@ -282,7 +282,9 @@ What it costs, and where each cost is handled:
 
 ### 8.1 Agents API
 
-Mounted in Identity Service under `/v1/identity/admin/realm/{realm}`, next to its existing realm admin endpoints. Keycloak paths are relative to `/admin/realms/{realm}`.
+Mounted in Identity Service under `/v1/identity/agents/realm/{realm}`. Keycloak paths are relative to `/admin/realms/{realm}`.
+
+The Agents and Tools APIs and agents' JWKS documents (`/v1/identity/agents/{realm}/{agentId}/jwks.json`) share the `/v1/identity/agents/` prefix, so the API gateway routes them with one rule, with TSV1 optional: bearer tokens pass through, and a signature is still verified when one is sent. They aren't under `/v1/identity/admin/realm/{realm}`, next to the existing realm admin endpoints, because the gateway requires TSV1 there, and its router can't single out paths with the realm name in the middle.
 
 | Method | Path | Action | Keycloak admin calls |
 |---|---|---|---|
@@ -367,7 +369,7 @@ iss = token issuer
 if iss == <keycloak>/realms/{realm in the request path}:
     verify the signature with that realm's keys; check exp and audience
     allow if the caller (sub) is enabled and holds manage-agents in that realm
-          (view-agents for reads)
+          (view-agents for reads), or holds realm-management/realm-admin
 elif iss == <keycloak>/realms/master:
     verify the signature with the master realm's keys; check exp and audience
     allow if the caller is enabled and holds the admin role in master
@@ -380,7 +382,7 @@ else:
 - **Every accepted token carries Identity Service's audience.** Add an audience mapper to the admin console client in the master realm and in every customer realm, and to each third-party service's client, so tokens issued to other applications are refused.
 - **Don't use the realm's `registrationToken`.** User creation relies on it, but Keycloak returns it, as a realm attribute, to any admin with `view-realm`. Anyone holding it could create agents with any permissions, and the audit log couldn't say who called.
 - `view-agents` and `manage-agents` are client roles of a TozID client in each realm, so admins grant them with Keycloak's normal role mappings. `manage-agents` includes `view-agents`. The Tools API uses `view-tools` and `manage-tools` the same way; master admins pass both.
-- Customer admin roles get these roles and **no** access to Clients.
+- Customer admins, who hold `realm-management/realm-admin`, pass as holding `manage-agents` and `manage-tools`. That is the role Identity Service's realm admin endpoints already check for an admin identity. Keycloak doesn't allow changes to `realm-management`'s roles through the admin API, so `realm-admin` can't be given these roles as composites; Identity Service checks for `realm-admin` itself, live, like the other roles. Customer admin roles get **no** access to Clients.
 - The SDK needs new methods for the Agents and Tools APIs that send the bearer token. Its existing realm admin methods sign with TSV1 only.
 
 **Third-party services.** A third party passes the Keycloak access token it already has. Identity Service doesn't care how the token was obtained, only that it passes the check above:
@@ -392,7 +394,7 @@ else:
 So a third party with an existing Keycloak client needs two settings on that client, the role and the audience mapper, and no new client. A third party without one gets a client with only service accounts enabled, authenticating with Signed JWT as agents do.
 
 ```
-POST https://<identity service>/v1/identity/admin/realm/acme/agents
+POST https://<identity service>/v1/identity/agents/realm/acme/agents
 Authorization: Bearer <the third party's Keycloak access token>
 ```
 
@@ -434,7 +436,7 @@ Customers never see Keycloak client scopes. They manage **tool servers** and **p
 
 ### 9.2 Tools API
 
-In Identity Service next to the Agents API, under `/v1/identity/admin/realm/{realm}`, with the same authorization (section 8.5, roles `view-tools` and `manage-tools`) and audit (section 8.7). It calls Keycloak's admin REST API.
+In Identity Service next to the Agents API, under `/v1/identity/agents/realm/{realm}`, with the same authorization (section 8.5, roles `view-tools` and `manage-tools`) and audit (section 8.7). It calls Keycloak's admin REST API.
 
 | Method | Path | Action |
 |---|---|---|
