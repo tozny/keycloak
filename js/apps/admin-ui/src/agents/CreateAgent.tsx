@@ -3,6 +3,7 @@
 // Clients pages. Users, roles and groups are only read here, to fill the pickers.
 import {
   FormSubmitButton,
+  HelpItem,
   SelectControl,
   SelectVariant,
   TextAreaControl,
@@ -15,11 +16,17 @@ import {
   AlertVariant,
   Button,
   Form,
+  FormGroup,
   FormSection,
   PageSection,
 } from "@patternfly/react-core";
-import { useEffect, useState } from "react";
-import { FormProvider, useForm, useWatch } from "react-hook-form";
+import { useState } from "react";
+import {
+  FormProvider,
+  useForm,
+  useFormContext,
+  useWatch,
+} from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { useAdminClient } from "../admin-client";
@@ -41,6 +48,7 @@ import { useTozAgentsClient } from "./useTozAgentsClient";
 
 type CreateAgentForm = {
   name: string;
+  /** Empty unless the admin chose one; then the ID is made from the name. */
   agentId: string;
   description: string;
   email: string;
@@ -53,12 +61,73 @@ type CreateAgentForm = {
   encryptionPublicKey: string;
 };
 
-const slugify = (name: string) =>
-  name
+/** The agent ID made from a name, or "" when the name has no Latin letters or digits. */
+const agentIdFromName = (name: string) => {
+  const slug = name
+    // Splits accents off their letters, so "é" becomes "e".
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 48);
+    .replace(/^-+/, "")
+    .replace(/^agent-(?=.)/, "")
+    .slice(0, 48)
+    .replace(/-+$/, "");
+  return slug && `agent-${slug}`;
+};
+
+/** Shows the agent ID made from the name, and turns into a field to choose another. */
+const AgentIdField = () => {
+  const { t } = useTranslation();
+  const { control, setValue } = useFormContext<CreateAgentForm>();
+  const [editing, setEditing] = useState(false);
+  const name = useWatch({ control, name: "name" });
+  const agentId = useWatch({ control, name: "agentId" });
+  const suggested = agentIdFromName(name);
+
+  if (editing || agentId || (name && !suggested)) {
+    return (
+      <TextControl
+        name="agentId"
+        label={t("tozAgentId")}
+        labelIcon={t("tozAgentIdHelp")}
+        autoFocus={editing}
+        rules={{
+          required: t("required"),
+          pattern: {
+            value: /^(agent-)?[a-z0-9]([a-z0-9-]{0,46}[a-z0-9])?$/,
+            message: t("tozAgentIdInvalid"),
+          },
+        }}
+      />
+    );
+  }
+  return (
+    <FormGroup
+      label={t("tozAgentId")}
+      labelIcon={
+        <HelpItem helpText={t("tozAgentIdHelp")} fieldLabelId="tozAgentId" />
+      }
+      hasNoPaddingTop
+    >
+      <span data-testid="suggestedAgentId">
+        {suggested || t("tozAgentIdFromName")}
+      </span>{" "}
+      <Button
+        variant="link"
+        isInline
+        data-testid="editAgentId"
+        aria-label={t("tozAgentIdEdit")}
+        onClick={() => {
+          setValue("agentId", suggested, { shouldDirty: true });
+          setEditing(true);
+        }}
+      >
+        {t("edit")}
+      </Button>
+    </FormGroup>
+  );
+};
 
 /** Realm role names and group paths for the pickers. */
 export function useRolesAndGroups() {
@@ -101,6 +170,8 @@ export default function CreateAgent() {
   const form = useForm<CreateAgentForm>({
     mode: "onChange",
     defaultValues: {
+      name: "",
+      agentId: "",
       keySource: keySourceDefaults,
       owner: [],
       organization: "",
@@ -109,21 +180,13 @@ export default function CreateAgent() {
       groups: [],
     },
   });
-  const { control, setValue, getFieldState, handleSubmit, formState } = form;
-  const name = useWatch({ control, name: "name" });
+  const { handleSubmit, formState } = form;
 
   useFetch(
     async () => (client ? client.listAllToolPermissions() : []),
     setPermissions,
     [client],
   );
-
-  // Suggest the agent ID from the name until the admin edits it.
-  useEffect(() => {
-    if (name && !getFieldState("agentId").isDirty) {
-      setValue("agentId", slugify(name), { shouldValidate: true });
-    }
-  }, [name, getFieldState, setValue]);
 
   if (!client) {
     return <AgentsUnavailable />;
@@ -139,7 +202,7 @@ export default function CreateAgent() {
     }
     try {
       const agent = await client.createAgent({
-        agent_id: values.agentId,
+        agent_id: values.agentId || agentIdFromName(values.name),
         name: values.name,
         description: values.description,
         email: values.email || undefined,
@@ -183,18 +246,7 @@ export default function CreateAgent() {
                 labelIcon={t("tozAgentNameHelp")}
                 rules={{ required: t("required") }}
               />
-              <TextControl
-                name="agentId"
-                label={t("tozAgentId")}
-                labelIcon={t("tozAgentIdHelp")}
-                rules={{
-                  required: t("required"),
-                  pattern: {
-                    value: /^(agent-)?[a-z0-9]([a-z0-9-]{0,46}[a-z0-9])?$/,
-                    message: t("tozAgentIdInvalid"),
-                  },
-                }}
-              />
+              <AgentIdField />
               <TextAreaControl name="description" label={t("description")} />
               <TextControl
                 name="email"
