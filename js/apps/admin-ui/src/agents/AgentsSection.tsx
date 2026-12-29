@@ -18,12 +18,7 @@ import { useConfirmDialog } from "../components/confirm-dialog/ConfirmDialog";
 import { ViewHeader } from "../components/view-header/ViewHeader";
 import { useRealm } from "../context/realm-context/RealmContext";
 import type { Agent } from "./api";
-import {
-  AgentStatusLabel,
-  AgentsUnavailable,
-  formatDate,
-  RiskLabel,
-} from "./components";
+import { AgentStatusLabel, AgentsUnavailable, formatDate } from "./components";
 import { toAgentDetails, toCreateAgent } from "./routes";
 import { useTozAgentsClient } from "./useTozAgentsClient";
 
@@ -121,13 +116,6 @@ export default function AgentsSection() {
               ),
             },
             { name: "agent_id", displayKey: "tozAgentId" },
-            {
-              name: "risk_tier",
-              displayKey: "tozRiskTier",
-              cellRenderer: (agent: Agent) => (
-                <RiskLabel risk={agent.risk_tier} />
-              ),
-            },
             {
               name: "status",
               displayKey: "status",

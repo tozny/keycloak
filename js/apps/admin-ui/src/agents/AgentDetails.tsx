@@ -44,7 +44,6 @@ import type {
   Agent,
   AgentPermissions,
   AuditEvent,
-  RiskLevel,
   ToolPermission,
   TozAgentsClient,
 } from "./api";
@@ -53,7 +52,6 @@ import {
   AgentsUnavailable,
   formatDate,
   RiskLabel,
-  riskLevels,
 } from "./components";
 import { useRolesAndGroups } from "./CreateAgent";
 import {
@@ -211,10 +209,6 @@ type DetailsForm = {
   name: string;
   description: string;
   owner: string[];
-  publisher: string;
-  model: string;
-  version: string;
-  riskTier: RiskLevel;
   roles: string[];
   groups: string[];
   encryptionPublicKey: string;
@@ -228,10 +222,6 @@ const AgentDetailsTab = ({ agent, client, onSaved }: TabProps) => {
     name: agent.name,
     description: agent.description ?? "",
     owner: agent.owner ? [agent.owner] : [],
-    publisher: agent.publisher ?? "",
-    model: agent.model ?? "",
-    version: agent.version ?? "",
-    riskTier: agent.risk_tier,
     roles: agent.roles ?? [],
     groups: (agent.groups ?? []).filter((path) => path !== "/agents"),
     encryptionPublicKey: agent.encryption_public_key ?? "",
@@ -244,10 +234,6 @@ const AgentDetailsTab = ({ agent, client, onSaved }: TabProps) => {
         name: values.name,
         description: values.description,
         owner: values.owner[0],
-        publisher: values.publisher,
-        model: values.model,
-        version: values.version,
-        risk_tier: values.riskTier,
         roles: values.roles,
         groups: values.groups,
         encryption_public_key: values.encryptionPublicKey,
@@ -294,19 +280,6 @@ const AgentDetailsTab = ({ agent, client, onSaved }: TabProps) => {
             defaultValue={agent.owner ? [agent.owner] : []}
             variant="typeahead"
             isRequired
-          />
-          <TextControl name="publisher" label={t("tozAgentPublisher")} />
-          <TextControl name="model" label={t("tozAgentModel")} />
-          <TextControl name="version" label={t("tozAgentVersion")} />
-          <SelectControl
-            name="riskTier"
-            label={t("tozRiskTier")}
-            labelIcon={t("tozRiskTierHelp")}
-            controller={{ defaultValue: agent.risk_tier }}
-            options={riskLevels.map((risk) => ({
-              key: risk,
-              value: t(`tozRisk.${risk}`),
-            }))}
           />
           <SelectControl
             name="roles"

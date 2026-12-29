@@ -60,7 +60,8 @@ export type CreateAgentRequest = {
   publisher?: string;
   model?: string;
   version?: string;
-  risk_tier: RiskLevel;
+  /** Identity Service uses "medium" when left out. */
+  risk_tier?: RiskLevel;
   key_source: AgentKeySource;
   signing_alg?: string;
   permissions?: string[];

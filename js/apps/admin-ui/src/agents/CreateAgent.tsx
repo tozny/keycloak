@@ -26,8 +26,8 @@ import { useAdminClient } from "../admin-client";
 import { UserSelect } from "../components/users/UserSelect";
 import { ViewHeader } from "../components/view-header/ViewHeader";
 import { useRealm } from "../context/realm-context/RealmContext";
-import type { RiskLevel, ToolPermission } from "./api";
-import { AgentsUnavailable, riskLevels } from "./components";
+import type { ToolPermission } from "./api";
+import { AgentsUnavailable } from "./components";
 import {
   keySourceDefaults,
   KeySourceFields,
@@ -42,10 +42,6 @@ type CreateAgentForm = {
   agentId: string;
   description: string;
   owner: string[];
-  publisher: string;
-  model: string;
-  version: string;
-  riskTier: RiskLevel;
   keySource: KeySourceFormValues;
   permissions: string[];
   roles: string[];
@@ -101,7 +97,6 @@ export default function CreateAgent() {
   const form = useForm<CreateAgentForm>({
     mode: "onChange",
     defaultValues: {
-      riskTier: "medium",
       keySource: keySourceDefaults,
       owner: [],
       permissions: [],
@@ -143,10 +138,6 @@ export default function CreateAgent() {
         name: values.name,
         description: values.description,
         owner: values.owner[0],
-        publisher: values.publisher,
-        model: values.model,
-        version: values.version,
-        risk_tier: values.riskTier,
         key_source: keySource.keySource,
         signing_alg: keySource.signingAlg,
         permissions: values.permissions,
@@ -205,19 +196,6 @@ export default function CreateAgent() {
                 defaultValue={[]}
                 variant="typeahead"
                 isRequired
-              />
-              <TextControl name="publisher" label={t("tozAgentPublisher")} />
-              <TextControl name="model" label={t("tozAgentModel")} />
-              <TextControl name="version" label={t("tozAgentVersion")} />
-              <SelectControl
-                name="riskTier"
-                label={t("tozRiskTier")}
-                labelIcon={t("tozRiskTierHelp")}
-                controller={{ defaultValue: "medium" }}
-                options={riskLevels.map((risk) => ({
-                  key: risk,
-                  value: t(`tozRisk.${risk}`),
-                }))}
               />
             </FormSection>
             <FormSection title={t("tozAgentSignIn")}>
