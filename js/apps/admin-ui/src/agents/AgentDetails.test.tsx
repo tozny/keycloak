@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
     getAgentPermissions: vi.fn(),
     listAllToolPermissions: vi.fn(),
     setAgentPermissions: vi.fn(),
+    updateAgent: vi.fn(),
   },
 }));
 
@@ -42,6 +43,10 @@ vi.mock("../components/view-header/ViewHeader", () => ({
 vi.mock("./CreateAgent", () => ({
   useRolesAndGroups: () => ({ roles: [], groups: [] }),
 }));
+vi.mock("./AgentOrganizationSelect", () => ({
+  AgentOrganizationSelect: () => null,
+}));
+vi.mock("./AgentOwnerSelect", () => ({ AgentOwnerSelect: () => null }));
 vi.mock("./useTozAgentsClient", () => ({
   useTozAgentsClient: () => mocks.client,
 }));
@@ -69,11 +74,11 @@ const held = (...ids: string[]) => ({
   pending_approval: [],
 });
 
-const showTools = async () => {
+const show = (tab: string) =>
   render(
     <ErrorBoundaryProvider>
       <Help>
-        <MemoryRouter initialEntries={["/test/agents/bot/tools"]}>
+        <MemoryRouter initialEntries={[`/test/agents/bot/${tab}`]}>
           <Routes>
             <Route
               path="/:realm/agents/:agentId/:tab"
@@ -84,6 +89,8 @@ const showTools = async () => {
       </Help>
     </ErrorBoundaryProvider>,
   );
+const showTools = async () => {
+  show("tools");
   await screen.findByRole("combobox");
   await act(() => Promise.resolve());
 };
@@ -140,5 +147,48 @@ describe("AgentDetails tools tab", () => {
 
     await pick("files:write");
     await waitFor(() => expect(saveButton().disabled).toBe(false));
+  });
+});
+
+describe("AgentDetails details tab", () => {
+  const agent = {
+    agent_id: "bot",
+    name: "Bot",
+    principal_id: "p",
+    email: "bot@example.com",
+    owner: "u",
+    risk_tier: "low",
+    status: "active",
+  };
+  const emailField = () => screen.findByTestId<HTMLInputElement>("email");
+  const enterEmail = async (value: string) =>
+    fireEvent.change(await emailField(), { target: { value } });
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mocks.client.getAgent.mockResolvedValue(agent);
+  });
+  afterEach(cleanup);
+
+  it.each(["planner@example.com", ""])("saves the email %j", async (email) => {
+    mocks.client.updateAgent.mockResolvedValue({ ...agent, email });
+    show("details");
+    expect((await emailField()).value).toBe("bot@example.com");
+    await enterEmail(email);
+    await waitFor(() => expect(saveButton().disabled).toBe(false));
+    fireEvent.click(saveButton());
+    await waitFor(() =>
+      expect(mocks.client.updateAgent).toHaveBeenCalledWith(
+        "bot",
+        expect.objectContaining({ email }),
+      ),
+    );
+  });
+
+  it("refuses an invalid email", async () => {
+    show("details");
+    await enterEmail("not-an-email");
+    await screen.findByText("emailInvalid");
+    expect(saveButton().disabled).toBe(true);
   });
 });

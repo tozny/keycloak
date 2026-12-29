@@ -38,6 +38,7 @@ import {
 } from "../components/routable-tabs/RoutableTabs";
 import { ViewHeader } from "../components/view-header/ViewHeader";
 import { useRealm } from "../context/realm-context/RealmContext";
+import { emailRegexPattern } from "../util";
 import { useParams } from "../utils/useParams";
 import type {
   Agent,
@@ -209,6 +210,7 @@ type TabProps = {
 type DetailsForm = {
   name: string;
   description: string;
+  email: string;
   owner: string[];
   organization: string;
   roles: string[];
@@ -223,19 +225,24 @@ const AgentDetailsTab = ({ agent, client, onSaved }: TabProps) => {
   const toForm = (agent: Agent): DetailsForm => ({
     name: agent.name,
     description: agent.description ?? "",
+    email: agent.email ?? "",
     owner: agent.owner ? [agent.owner] : [],
     organization: agent.organization_id ?? "",
     roles: agent.roles ?? [],
     groups: (agent.groups ?? []).filter((path) => path !== "/agents"),
     encryptionPublicKey: agent.encryption_public_key ?? "",
   });
-  const form = useForm<DetailsForm>({ defaultValues: toForm(agent) });
+  const form = useForm<DetailsForm>({
+    mode: "onChange",
+    defaultValues: toForm(agent),
+  });
 
   const save = async (values: DetailsForm) => {
     try {
       const updated = await client.updateAgent(agent.agent_id, {
         name: values.name,
         description: values.description,
+        email: values.email,
         owner: values.owner[0],
         // Left out unless changed, so saving other fields never touches membership.
         organization_id:
@@ -281,6 +288,18 @@ const AgentDetailsTab = ({ agent, client, onSaved }: TabProps) => {
             rules={{ required: t("required") }}
           />
           <TextAreaControl name="description" label={t("description")} />
+          <TextControl
+            name="email"
+            type="email"
+            label={t("email")}
+            labelIcon={t("tozAgentEmailHelp")}
+            rules={{
+              pattern: {
+                value: emailRegexPattern,
+                message: t("emailInvalid"),
+              },
+            }}
+          />
           <AgentOrganizationSelect
             name="organization"
             current={

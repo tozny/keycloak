@@ -25,6 +25,7 @@ import { useNavigate } from "react-router-dom";
 import { useAdminClient } from "../admin-client";
 import { ViewHeader } from "../components/view-header/ViewHeader";
 import { useRealm } from "../context/realm-context/RealmContext";
+import { emailRegexPattern } from "../util";
 import type { ToolPermission } from "./api";
 import { AgentsUnavailable } from "./components";
 import {
@@ -42,6 +43,7 @@ type CreateAgentForm = {
   name: string;
   agentId: string;
   description: string;
+  email: string;
   owner: string[];
   organization: string;
   keySource: KeySourceFormValues;
@@ -140,6 +142,7 @@ export default function CreateAgent() {
         agent_id: values.agentId,
         name: values.name,
         description: values.description,
+        email: values.email || undefined,
         owner: values.owner[0],
         organization_id: values.organization || undefined,
         key_source: keySource.keySource,
@@ -193,6 +196,18 @@ export default function CreateAgent() {
                 }}
               />
               <TextAreaControl name="description" label={t("description")} />
+              <TextControl
+                name="email"
+                type="email"
+                label={t("email")}
+                labelIcon={t("tozAgentEmailHelp")}
+                rules={{
+                  pattern: {
+                    value: emailRegexPattern,
+                    message: t("emailInvalid"),
+                  },
+                }}
+              />
               <AgentOrganizationSelect name="organization" />
               <AgentOwnerSelect helpText={t("tozAgentOwnerHelp")} />
             </FormSection>

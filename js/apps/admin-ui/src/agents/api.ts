@@ -33,6 +33,8 @@ export type Agent = {
   name: string;
   description?: string;
   principal_id: string;
+  /** Email of the agent's service-account user. */
+  email?: string;
   owner: string;
   owner_username?: string;
   owner_status?: "eligible" | "ineligible";
@@ -59,6 +61,7 @@ export type CreateAgentRequest = {
   agent_id: string;
   name: string;
   description?: string;
+  email?: string;
   owner: string;
   /** The owner must be a member. */
   organization_id?: string;
@@ -80,6 +83,8 @@ export type UpdateAgentRequest = Partial<
     CreateAgentRequest,
     | "name"
     | "description"
+    /** Empty removes the agent's email. */
+    | "email"
     | "owner"
     /** Empty takes the agent out of its organization. */
     | "organization_id"
