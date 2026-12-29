@@ -34,7 +34,7 @@ import {
 import { ViewHeader } from "../components/view-header/ViewHeader";
 import { useRealm } from "../context/realm-context/RealmContext";
 import { useParams } from "../utils/useParams";
-import type { ToolPermission, ToolServer } from "./api";
+import type { ToolPermission, ToolServer, TozAgentsClient } from "./api";
 import { AgentsUnavailable, RiskLabel } from "./components";
 import {
   toAgentDetails,
@@ -59,19 +59,10 @@ export default function ToolServerDetails() {
   const refresh = () => setKey(key + 1);
   const [editing, setEditing] = useState<ToolPermission | "new">();
   const [toDelete, setToDelete] = useState<ToolPermission>();
-  const form = useForm<{ name: string; description: string; url?: string }>();
 
   useFetch(
     async () => (client ? client.getToolServer(serverId) : undefined),
-    (server) => {
-      setServer(server);
-      if (server) {
-        form.reset({
-          name: server.name,
-          description: server.description ?? "",
-        });
-      }
-    },
+    (server) => setServer(server),
     [client, serverId, key],
   );
 
@@ -141,22 +132,6 @@ export default function ToolServerDetails() {
       refresh();
     } catch (error) {
       addError("tozToolServerImportError", error);
-    }
-  };
-
-  const saveSettings = async (values: {
-    name: string;
-    description: string;
-  }) => {
-    try {
-      await client.updateToolServer(serverId, {
-        name: values.name,
-        description: values.description,
-      });
-      addAlert(t("tozToolServerSaved"), AlertVariant.success);
-      refresh();
-    } catch (error) {
-      addError("tozToolServerSaveError", error);
     }
   };
 
@@ -323,36 +298,81 @@ export default function ToolServerDetails() {
             title={<TabTitleText>{t("settings")}</TabTitleText>}
             {...settingsTab}
           >
-            <PageSection variant="light">
-              <FormProvider {...form}>
-                <Form isHorizontal onSubmit={form.handleSubmit(saveSettings)}>
-                  <TextControl
-                    name="name"
-                    label={t("name")}
-                    rules={{ required: t("required") }}
-                  />
-                  <TextAreaControl
-                    name="description"
-                    label={t("description")}
-                  />
-                  <TextControl
-                    name="url"
-                    label={t("tozToolServerUrl")}
-                    labelIcon={t("tozToolServerUrlPermanent")}
-                    defaultValue={server.url}
-                    isDisabled
-                  />
-                  <ActionGroup>
-                    <FormSubmitButton formState={form.formState}>
-                      {t("save")}
-                    </FormSubmitButton>
-                  </ActionGroup>
-                </Form>
-              </FormProvider>
-            </PageSection>
+            <ToolServerSettingsTab
+              key={server.server_id}
+              server={server}
+              client={client}
+              onSaved={refresh}
+            />
           </Tab>
         </RoutableTabs>
       </PageSection>
     </>
   );
 }
+
+type SettingsForm = { name: string; description: string; url: string };
+
+type ToolServerSettingsTabProps = {
+  server: ToolServer;
+  client: TozAgentsClient;
+  onSaved: () => void;
+};
+
+// Its own component so the form is created together with its save button. A form created
+// earlier, while the page still loads, misses the first change and leaves save disabled.
+const ToolServerSettingsTab = ({
+  server,
+  client,
+  onSaved,
+}: ToolServerSettingsTabProps) => {
+  const { t } = useTranslation();
+  const { addAlert, addError } = useAlerts();
+  const form = useForm<SettingsForm>({
+    defaultValues: {
+      name: server.name,
+      description: server.description ?? "",
+      url: server.url,
+    },
+  });
+
+  const save = async (values: SettingsForm) => {
+    try {
+      await client.updateToolServer(server.server_id, {
+        name: values.name,
+        description: values.description,
+      });
+      form.reset(values);
+      addAlert(t("tozToolServerSaved"), AlertVariant.success);
+      onSaved();
+    } catch (error) {
+      addError("tozToolServerSaveError", error);
+    }
+  };
+
+  return (
+    <PageSection variant="light">
+      <FormProvider {...form}>
+        <Form isHorizontal onSubmit={form.handleSubmit(save)}>
+          <TextControl
+            name="name"
+            label={t("name")}
+            rules={{ required: t("required") }}
+          />
+          <TextAreaControl name="description" label={t("description")} />
+          <TextControl
+            name="url"
+            label={t("tozToolServerUrl")}
+            labelIcon={t("tozToolServerUrlPermanent")}
+            isDisabled
+          />
+          <ActionGroup>
+            <FormSubmitButton formState={form.formState}>
+              {t("save")}
+            </FormSubmitButton>
+          </ActionGroup>
+        </Form>
+      </FormProvider>
+    </PageSection>
+  );
+};
