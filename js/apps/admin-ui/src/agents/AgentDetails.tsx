@@ -553,7 +553,10 @@ const AgentToolsTab = ({ agent, client }: TabProps) => {
             }))}
           />
           <ActionGroup>
-            <FormSubmitButton formState={form.formState}>
+            {/* The form has no rules, and it's created before this button shows, so isValid
+                starts out false. Without allowInvalid the button would stop there and never
+                read isDirty, and react-hook-form only tracks what has been read. */}
+            <FormSubmitButton formState={form.formState} allowInvalid>
               {t("save")}
             </FormSubmitButton>
           </ActionGroup>
