@@ -36,7 +36,6 @@ import {
   RoutableTabs,
   useRoutableTab,
 } from "../components/routable-tabs/RoutableTabs";
-import { UserSelect } from "../components/users/UserSelect";
 import { ViewHeader } from "../components/view-header/ViewHeader";
 import { useRealm } from "../context/realm-context/RealmContext";
 import { useParams } from "../utils/useParams";
@@ -47,6 +46,8 @@ import type {
   ToolPermission,
   TozAgentsClient,
 } from "./api";
+import { AgentOrganizationSelect } from "./AgentOrganizationSelect";
+import { AgentOwnerSelect } from "./AgentOwnerSelect";
 import {
   AgentStatusLabel,
   AgentsUnavailable,
@@ -209,6 +210,7 @@ type DetailsForm = {
   name: string;
   description: string;
   owner: string[];
+  organization: string;
   roles: string[];
   groups: string[];
   encryptionPublicKey: string;
@@ -222,6 +224,7 @@ const AgentDetailsTab = ({ agent, client, onSaved }: TabProps) => {
     name: agent.name,
     description: agent.description ?? "",
     owner: agent.owner ? [agent.owner] : [],
+    organization: agent.organization_id ?? "",
     roles: agent.roles ?? [],
     groups: (agent.groups ?? []).filter((path) => path !== "/agents"),
     encryptionPublicKey: agent.encryption_public_key ?? "",
@@ -234,6 +237,11 @@ const AgentDetailsTab = ({ agent, client, onSaved }: TabProps) => {
         name: values.name,
         description: values.description,
         owner: values.owner[0],
+        // Left out unless changed, so saving other fields never touches membership.
+        organization_id:
+          values.organization !== (agent.organization_id ?? "")
+            ? values.organization
+            : undefined,
         roles: values.roles,
         groups: values.groups,
         encryption_public_key: values.encryptionPublicKey,
@@ -273,14 +281,18 @@ const AgentDetailsTab = ({ agent, client, onSaved }: TabProps) => {
             rules={{ required: t("required") }}
           />
           <TextAreaControl name="description" label={t("description")} />
-          <UserSelect
-            name="owner"
-            label="tozAgentOwner"
-            helpText="tozAgentOwnerTransferHelp"
-            defaultValue={agent.owner ? [agent.owner] : []}
-            variant="typeahead"
-            isRequired
+          <AgentOrganizationSelect
+            name="organization"
+            current={
+              agent.organization_id
+                ? {
+                    id: agent.organization_id,
+                    name: agent.organization_name || agent.organization_id,
+                  }
+                : undefined
+            }
           />
+          <AgentOwnerSelect helpText={t("tozAgentOwnerTransferHelp")} />
           <SelectControl
             name="roles"
             label={t("tozAgentRoles")}

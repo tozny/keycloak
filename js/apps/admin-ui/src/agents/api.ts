@@ -36,6 +36,9 @@ export type Agent = {
   owner: string;
   owner_username?: string;
   owner_status?: "eligible" | "ineligible";
+  /** Only in agent details, not in lists. */
+  organization_id?: string;
+  organization_name?: string;
   created_by?: string;
   publisher?: string;
   model?: string;
@@ -57,6 +60,8 @@ export type CreateAgentRequest = {
   name: string;
   description?: string;
   owner: string;
+  /** The owner must be a member. */
+  organization_id?: string;
   publisher?: string;
   model?: string;
   version?: string;
@@ -76,6 +81,8 @@ export type UpdateAgentRequest = Partial<
     | "name"
     | "description"
     | "owner"
+    /** Empty takes the agent out of its organization. */
+    | "organization_id"
     | "publisher"
     | "model"
     | "version"

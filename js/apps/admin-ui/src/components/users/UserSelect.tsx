@@ -1,3 +1,4 @@
+import type KeycloakAdminClient from "@keycloak/keycloak-admin-client";
 import type UserRepresentation from "@keycloak/keycloak-admin-client/lib/defs/userRepresentation";
 import {
   FormErrorText,
@@ -32,6 +33,8 @@ type UserSelectVariant = "typeaheadMulti" | "typeahead";
 type UserSelectProps = Omit<ComponentProps, "convertToName"> & {
   variant?: UserSelectVariant;
   isRequired?: boolean;
+  /** TozID: offers only the members of this organization. */
+  organizationId?: string;
 };
 
 const USER_SEARCH_LIMIT = 20;
@@ -44,6 +47,29 @@ const describeUser = ({ firstName, lastName, email }: UserRepresentation) =>
     .filter(Boolean)
     .join(" · ") || undefined;
 
+// TozID: lists an organization's members, or all users when the admin may not see them.
+const findUsers = async (
+  adminClient: KeycloakAdminClient,
+  organizationId: string | undefined,
+  query: { search: string; first: number; max: number },
+): Promise<UserRepresentation[]> => {
+  if (organizationId) {
+    try {
+      return await adminClient.organizations.listMembers({
+        orgId: organizationId,
+        ...query,
+      });
+    } catch (error) {
+      console.warn("Could not list the organization's members", error);
+    }
+  }
+  return adminClient.users.find(query);
+};
+
+// TozID: unlike the user search, an organization's members include service accounts.
+const isServiceAccount = ({ username }: UserRepresentation) =>
+  !!username?.startsWith("service-account-");
+
 export const UserSelect = ({
   name,
   label,
@@ -51,6 +77,7 @@ export const UserSelect = ({
   defaultValue,
   isRequired,
   variant = "typeaheadMulti",
+  organizationId,
 }: UserSelectProps) => {
   const { adminClient } = useAdminClient();
 
@@ -108,7 +135,7 @@ export const UserSelect = ({
 
   useFetch(
     () =>
-      adminClient.users.find({
+      findUsers(adminClient, organizationId, {
         search,
         first,
         max: USER_SEARCH_LIMIT + 1,
@@ -116,22 +143,26 @@ export const UserSelect = ({
     (page) => {
       const more = page.length > USER_SEARCH_LIMIT;
       const nextUsers = more ? page.slice(0, USER_SEARCH_LIMIT) : page;
+      const shownUsers = organizationId
+        ? nextUsers.filter((user) => !isServiceAccount(user))
+        : nextUsers;
       setPageUsers((current) =>
-        first === 0 ? nextUsers : [...current, ...nextUsers],
+        first === 0 ? shownUsers : [...current, ...shownUsers],
       );
       setHasMore(more);
       setLoadingMore(false);
     },
-    [search, first],
+    [search, first, organizationId],
   );
 
   useFetch(
     () =>
-      search
+      // The exact match searches every user, so it is left out for an organization.
+      search && !organizationId
         ? adminClient.users.find({ username: search, exact: true, max: 1 })
         : Promise.resolve<UserRepresentation[]>([]),
     (matches) => setExactMatch(matches.at(0)),
-    [search],
+    [search, organizationId],
   );
 
   useEffect(() => {

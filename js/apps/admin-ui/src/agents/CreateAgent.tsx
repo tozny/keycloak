@@ -23,7 +23,6 @@ import { FormProvider, useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { useAdminClient } from "../admin-client";
-import { UserSelect } from "../components/users/UserSelect";
 import { ViewHeader } from "../components/view-header/ViewHeader";
 import { useRealm } from "../context/realm-context/RealmContext";
 import type { ToolPermission } from "./api";
@@ -34,6 +33,8 @@ import {
   KeySourceFormValues,
   toKeySource,
 } from "./KeySourceFields";
+import { AgentOrganizationSelect } from "./AgentOrganizationSelect";
+import { AgentOwnerSelect } from "./AgentOwnerSelect";
 import { toAgentDetails, toAgents } from "./routes";
 import { useTozAgentsClient } from "./useTozAgentsClient";
 
@@ -42,6 +43,7 @@ type CreateAgentForm = {
   agentId: string;
   description: string;
   owner: string[];
+  organization: string;
   keySource: KeySourceFormValues;
   permissions: string[];
   roles: string[];
@@ -99,6 +101,7 @@ export default function CreateAgent() {
     defaultValues: {
       keySource: keySourceDefaults,
       owner: [],
+      organization: "",
       permissions: [],
       roles: [],
       groups: [],
@@ -138,6 +141,7 @@ export default function CreateAgent() {
         name: values.name,
         description: values.description,
         owner: values.owner[0],
+        organization_id: values.organization || undefined,
         key_source: keySource.keySource,
         signing_alg: keySource.signingAlg,
         permissions: values.permissions,
@@ -189,14 +193,8 @@ export default function CreateAgent() {
                 }}
               />
               <TextAreaControl name="description" label={t("description")} />
-              <UserSelect
-                name="owner"
-                label="tozAgentOwner"
-                helpText="tozAgentOwnerHelp"
-                defaultValue={[]}
-                variant="typeahead"
-                isRequired
-              />
+              <AgentOrganizationSelect name="organization" />
+              <AgentOwnerSelect helpText={t("tozAgentOwnerHelp")} />
             </FormSection>
             <FormSection title={t("tozAgentSignIn")}>
               <KeySourceFields name="keySource" />
